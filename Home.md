@@ -1,55 +1,121 @@
 
 MongoDB Module for Coldbox
 ==========================
+CBMongoDB applies an Active Record to manage MongoDB documents and schema using a familiar syntax for CRUD operations, recordset processing and retrieval. It makes direct use of and provides a CFML interface to the Mongo 3.0 Java driver for advanced operations.
 
-This module uses Bill Shelton and Marc Escher's excellent [cfmongodb project](https://github.com/marcesher/cfmongodb), which is a partial wrapper for the MongoDB Java driver and a document-struct mapper for ColdFusion. Module functionality provides Active Record(ish) functionality for mananging MongoDB documents and schema.
+- <strong>Compatibility:</strong> ColdFusion 9.0.1+/Lucee 4.2+ w/ Coldbox 4+
+- <strong>Module Version:</strong> 3.1.0.2 <em>(Release Date: 11/09/2015)</em>
+- <strong>Mongo Java Driver Version:</strong> 3.1.0
+- <strong>Release Notes:</strong>
 
-Compatibility: ColdFusion 9.0.1+ and Railo 3.2+, Coldbox 4+
+
+1.  Removes Requirement For CFMongoDB Module
+2.  Adds Requirement for CBJavaloader Module
+3.  Implements MongoDB 3.0 Driver
+4.  Implements the ability to use multiple databases
+5.  Implements the ability to configure databases at the entity level
+6.  Implements Native Collection Methods for the 3.0 MongoCollection
+7.  Implements CFML [Aggregation](https://docs.mongodb.org/manual/aggregation/) methods while allowing direct access to native driver methods 
+8.  Implements CFML [Map-Reduce](https://docs.mongodb.org/manual/core/map-reduce/) methods
+9.  Demonstrates 52% reduction in query execution times and database operations from the previous version
+10. Implements handlers for API documentation (/cmbongodb/docs) and Unit Tests (/cbmongodb/tests)
+11. Fixes issue with near() GEOSpatial operations on Polygon objects
+12. Re-factors Test Suite to Require the Framework Context
+13. Adds an asJSON argument to find() and findAll() entity queries
+14. Encapsulates all Collection Result queries to provide the following delivery methods:  .asResult() - MongoIterable,  .asCursor() - MongoIterator, .asArray(), asJSON()
+
+- <strong>Compatibility Note:</strong> This module is no longer compatible with the CFMongoDB module, due to conflicting configuration keys.
+
 
 Installation &amp; Configuration
 --------------------------------
 
-1. [Install MongoDB](http://docs.mongodb.org/manual/installation/) and start up an instance of `mongod`
-2. Perform a recursive clone `git clone --recursive git@github.com:jclausen/cbmongodb.git modules/cbmongodb` or, once it's added to Forgebox:
-2. With [CommmandBox](http://www.ortussolutions.com/products/commandbox) just type `box install cbmongodb` from the root of your project.
-3. Add the following (with your own config) to config/Coldbox.cfc*
+1. [Install MongoDB](http://docs.mongodb.org/manual/installation/) and start up an instance of `mongod` or sign up for a free account with a third party DB service like [MongoLab](https://mongolab.com/plans/)
+2. Create a Coldbox application ( `box install coldbox && box coldbox create app` ) or use an existing one
+3. With [CommmandBox](http://www.ortussolutions.com/products/commandbox) just type `box install cbmongodb` from the root of your project.
+4. Add your settings (with your own config) to config/Coldbox.cfc
+
+**Localhost Example Without Authentication**
 	
 ```
 MongoDB = {
+	//an array of servers to connect to
 	hosts= [
 	{
 		serverName='127.0.0.1',
 		serverPort='27017'
 	}
   ],
+  	//The default database to connect to
 	db 	= "mydbname",
-	viewTimeout	= "1000"
+	//whether to permit viewing of the API documentation
+	permitDocs = true,
+	//whether to permit unit tests to run
+	permitTests = true,
+	//whether to permit API access to the Generic API (future implementation)
+	permitAPI = true
 };
 ```
 
-<small>*MongoDB will create your if it doesn't exist automatically, so you can use any name you choose for your database (or collections) from the get-go.</small>
 
-4. Extend your models to use the Virtual entity service
+
+**Advanced Connections with Authentication Example**
+
+<small><strong>NOTE:</strong> Some third-party providers (e.g. [MongoLab](https://mongolab.com/plans/)) use the connnection database as the authentication database.  Nine times out of ten, however, the `authenticationDB` value will be &quot;admin&quot;. If you omit that host key, the connection will default to &quot;admin&quot;.*</small>
+	
 ```
-component name="MyDocumentModel" extends="cbmongodb.models.ActiveEntity" accessors=true{
+MongoDB = {
+	//an array of servers to connect to
+	hosts= [
+
+		{
+			serverName='ds012345.mongolab.com',
+			serverPort='12345',
+			//Note that auth credentials are required for the first server only.  All other instances assume duplicate credentials
+			username="myUsername",
+			password="my53cUr3P455",
+			authenticationDB="myremotedb"
+		}
+		
+	  ],
+  	//the default client options
+	clientOptions = {
+		//The connection timeout in ms (if omitted, the timeout is 30000ms)
+		"connectTimeout":2000
+	},
+
+  	//The default database to connect to
+	db 	= "mydbname",
+	//whether to permit viewing of the API documentation
+	permitDocs = true,
+	//whether to permit unit tests to run
+	permitTests = true,
+	//whether to permit generic API
+	permitAPI = true
+};
+```
+
+<small>*If using a connection which authenticates against an admin database, MongoDB will create your database if it doesn't exist automatically, so you can use any name you choose for your database (or collections) from the get-go.</small>
+
+<small><strong>Client Options:</strong> Advanced connection options may be specified, including `readPreference` and `writeConcern`.  See the [MongoClientOptions Builder](http://api.mongodb.org/java/current/com/mongodb/MongoClientOptions.Builder.html) documentation for details on available options. <em>If an option is specified which is not available, the Config object will throw an error.</em></small>
+
+4. Extend your models to use the Active Entity service, add your collection attribute and, optionally, a database attribute - if not specified, the database from your configuration will be used
+
+<em>
+In your component attributes, you will also need to specify the collection to be used.  For those coming from relational databases, for our purposes, a collection is equivalent to a table.
+
+Now all of our operations will be performed on the "peoplecollection" collection (which will created if it doesn't exist).
+</em>
+
+```
+component name="MyDocumentModel" extends="cbmongodb.models.ActiveEntity" collection="peoplecollection" database="MyNewDatabase" accessors=true{
 
 }
 ```
 
 
-5. If you need to use cfmongodb client directly, you can also use:
-```
-variables.wirebox.getInstance('MongoClient@cfMongoDB')
-```
-
 Usage
----------
-In your model, you will need to specify the collection to be used.  For those coming from relational databases, for our purposes, a collection is equivalent to a table.
-```
-property name="collection" default="peoplecollection";
-```	
-Now all of our operations will be performed on the "peoplecollection" collection.
-	
+---------	
 CBMongoDB will inspect your model properties to create your default document schema.  All you need to do is add `schema=true` to your property and it will be included with the default document.  You can either use a dot notation in the property name field for nested documents (infinite recursion) or specify `parent="myParentProperty"` (single-level recursion).  For example a contact property might be:
 ```
 /**Schema Properties**/
@@ -70,7 +136,6 @@ property name="work" schema=true parent="phone" validate="telephone";
 property name="mobile" schema=true parent="phone" validate="telephone";
 ```
 The major difference is that parent notation allows direct usage of the accessor (e.g. `this.getMobile()` ).  Dot notation, however, is more natural with the query syntax and is recommended.
-
 
 CBMongoDB emulates many of the functions of the cborm ActiveEntity, to make getting started simple.  There is also a chainable querying syntax which makes it easy to incorporate conditionals in to your search queries. The following examples assume model inheritance.
 
@@ -94,23 +159,27 @@ var person=this.populate({
 	}
 	}).create();
 ```
-
-Once we've created the document, it will be returned as the active entity.
+Once we've created the document, it automatically becomes the Active Entity.
 ```
-var is_loaded=person.loaded(); //will return true	
+var isLoaded=person.loaded(); //will return true	
 ```
 
-There is a special `_id` value that is created by MongoDB when the document is inserted.  This can serve as your "primary key" (e.g. - when you query for it directly, Mongo is super-duper fast):
+There is a special `_id` value that is created by MongoDB when the document is inserted.  This serves as your "primary key" provides the unique identifier for the document (when you query for it directly, Mongo is really, really fast):
 ```
 var pkey=person.get_id();
 ```
 
-Now let's reset our entity and re-find it.  The where() method accepts either where('name','value') arguments or where('name','operator','value')
+You may add human readable unique values (tags/slugs) and index them:
+```
+property name="tag" schema=true index=true unique=true;
+```
+
+Now let's reset our entity and re-find it.  The where() method accepts either where('name','value') arguments or where('name','operator','value') <sup>[1](#fn1)</sup>:
 ```
 person = person.reset().where('first_name','John').where('last_name','Doe').find();
 ```
 
-Let's change our phone number
+Let's change our phone number:
 ```
 person.set('phone.home','616-555-8789').update();
 ```
@@ -129,20 +198,20 @@ structDelete(newperson,'_id');
 newperson = this.reset().populate(newperson).set('first_name','Jane').set('last_name','Doe').create();
 ```
 
-Now we can find our multiple records - which will return an array (Note: I probably don't need to use reset(), but it's a good practice to clear any active query criteria from previous queries)
+Now we can find our multiple records - which will return an array (Note: We probably don't need to use reset(), but it's a good practice to clear any active query criteria from previous queries)
 
 ```
-var people = this.reset().find_all();	
+var people = this.reset().findAll();	
 
 for(var peep in people){
 	writeOutput("#peep.first_name# #peep.last_name# is in the house!");
 }
 ```
 
-Here's where we diverge from RDBMS:  MongoDB has a thing called a "cursor" on multiple record sets.  It is also super-duper fast (with some limitations) and, if you're going be returning a large number of documents, is the way to go.  If we use the "asCursor" argument in find_all([boolean asCursor]), we recevie the cursor back:
+Here's where we diverge from RDBMS:  MongoDB uses a "cursor" on multiple record sets.  It is extremely fast (with some limitations) and, if you're going be looping through a large number of documents, is the way to go. Because of the way the cursor is designed, it doesn't actually start executing queries on the database until the first time a record is requested.  If we use the "asCursor" argument in `findAll(boolean asCursor=false,boolean asJSON=false)`, we recevie the cursor back:
 
 ```
-var people = this.reset().find_all(true);  //or find_all(asCursor=true), if you're feeling verbose	
+var people = this.reset().findAll(true);  //or findAll(asCursor=true), if you're feeling verbose	
 
 while(people.hasNext()){
 	var peep=people.next();
@@ -150,10 +219,10 @@ while(people.hasNext()){
 }
 ```	
 
-Lastly, let's clean up our test documents.  The `delete()` function allows a boolean of "truncate" which defaults to FALSE. If you set this argument to true, without a loaded record or existing criteria, it will delete all documents from the collection.  In this case, we're just going to delete our records one at a time, using our cursor:
+Lastly, let's clean up our test documents.  *The `delete()` function allows a boolean argument of "truncate" which defaults to FALSE. If you set this argument to true, without a loaded record or existing criteria, it will delete all documents from the collection.*  In this case, we're just going to delete our records one at a time, using our cursor:
 
 ```
-var people = this.reset().find_all(true);
+var people = this.reset().findAll(true);
 
 while(people.hasNext()){
 	var peep=people.next();
@@ -164,11 +233,107 @@ while(people.hasNext()){
 ```
 
 Optionally, you could delete all records matching a given criteria using a where() clause:
+
 ```
 var noDoes = this.reset().where('last_name','Doe').delete();
 ```
 
 That's basic CRUD functionality.  Read the API documentation for details on the individual functions and arguments.
+
+Aggregation
+-----------
+
+[Aggregation](https://docs.mongodb.org/manual/aggregation/) of your results allows you to filter, calculate new values and group them in a result set.
+
+CBMongoDB has suppoort for the aggregation methods of $group, $match, $projection and $sort in the Collection object's `aggregate([criteria],group,projection,sort)` method.
+
+Here's an example, using our people collection.  In this case we want to return a query that returns the number of people, by Zip Code, in Grand Rapids, Michigan.  Our aggregation query would be assembled like so:
+
+
+```
+//We'll need our db collection object for this operation
+var Collection = people.getDBInstance();
+
+//Match Grand Rapids, Michigan
+var agMatch={"city":"Grand Rapids","state":"Michigan"};
+
+//Create the group parameters for our results.  Note the self-referential use of "$" before postalcode
+var agGroup={"_id":"$postalcode","count":{"$sum":1}};
+//Sort those records ascending
+var agSort={"_id":1};
+var aggregation = Collection.aggregate(
+	criteria=agMatch,
+	group=agGroup,
+	sort=agSort
+);
+
+```
+
+This would return a result in which the result array (represented as JSON below), would look like:
+
+```
+[
+	{
+		"_id":49503,
+		"count":25
+	},
+	{
+		"_id":49506,
+		"count":15
+	},
+	{
+		"_id":49512,
+		"count":1
+	}
+]
+```
+
+
+For more information on Aggregation functionality see the API docs for the module and view [Mongo's Documentation](https://docs.mongodb.org/manual/aggregation/).
+
+Map-Reduce
+----------
+
+[Map-Reduce](https://docs.mongodb.org/manual/core/map-reduce/) functionality expands aggregation by allowing you uto use javascript to return customized results. 
+
+Using the people collection, again, let's perform the same aggregation function  using Map-Reduce:
+
+```
+//We'll need our db collection object again
+var Collection = people.getDBInstance();
+//Define our mapping function, which emits the records we will reduce
+var map="
+	function(){
+		if(this.city === 'Grand Rapids' && this.state === 'Michigan') emit(this._id,this.iteration)
+	}
+";
+
+//Define our reduction of those mapped records, which duplicates our aggregation functionality and key names
+var reduce = "
+	function(key,iterations){
+	    var groupedZipCodes = [];
+		for (var i in iterations){
+			var existing = groupZipCodes.find(function (d) {
+			    return d.postalcode === iterations[i].postalcode;
+			});
+			if(typeof(existing === 'undefined')){
+				groupedZipCodes.push({"_id":iterations[i].postalcode,"count":1});	
+			} else {
+				//we can modify this by reference
+				existing.count++;
+			}
+		} 
+		return groupedZipCodes;
+	}
+";
+
+//Finally Run our query, which will produce the same result as aggregate()
+var reduction = Collection.mapReduce(map,reduce);
+```
+
+For more information on how to use Map-Reduce, see [Mongo's documentation examples](https://docs.mongodb.org/manual/tutorial/map-reduce-examples/).
+
+
 
 Geospatial Functions
 --------------------
@@ -188,7 +353,7 @@ component name="States" extends="cbmongodb.models.GEOEntity" accessors=true{
 	/**Schema Properties**/
 	property name="name" schema=true index=true validate="string";
 	property name="abbr" schema=true index=true validate="string";
-	property name="geometry" schema=true index="true" validate="array" geo=true geotype="MultiPolygon";
+	property name="geometry" schema=true index=true validate="array" geo=true geotype="MultiPolygon";
 }
 ```
 
@@ -206,24 +371,26 @@ michigan = states.populate({
 
 The create() returns our _id value, so let's load up our entity:
 ```
-michigan = states.load(michigan);
+michigan = states.get(michigan);
 ```
-First we'll find all of the people in michigan:
+First we'll find all of the people in Michigan:
 ```
 people=michigan.within('geometry','Person.address.location').findAll(); 
 ```
-Note that "michigan" is still loaded, but once we call the near/far spatial operator, the instance returned is the "far" entity.  Any where() clauses before or after the spatial comparison method will be exectuted on the far entity. The above might return a large recordset so let's restrict that a bit.  (We'll use our spatial query to prevent loading folks from Grand Rapids, Minnesota):
+Note that "michigan" is still the loaded entity, but once we call the near/far spatial operator, the instance being returned after the operator is the "far" entity.  Any where() clauses before or after the spatial comparison method will be exectuted on the far entity. The above might return a large recordset so let's restrict that a bit.  (We'll use our spatial query to prevent loading folks from Grand Rapids, Minnesota):
+
 ```
-gr_peeps=michigan.where('address.city','Grand Rapids').within('geometry','People.address.location').findAll();
+GRPeeps=michigan.where('address.city','Grand Rapids').within('geometry','People.address.location').findAll();
 ```
 
 Now let's looks at those some of those people returned.  In this case we'll take our first person and see all of the other people within a 10 mile radius.
+
 ```
-some_person=gr_peeps[1];
-nearby_peeps=some_person
+somePerson=GRPeeps[1];
+nearbyPeeps=somePerson
 	.whereNotI()
 	.near('address.location','this.address.location')
-	.maxDistance(gr_peeps.miles(10))
+	.maxDistance(grPeeps.miles(10))
 	.findAll();
 ```
 *Note: We used a helper method of `whereNotI()` which excludes the active entity from being returned in the results.  We also used a helper method `miles()` to convert miles to meters, which is the default unit measurement for [WGS84](http://en.wikipedia.org/wiki/World_Geodetic_System) projected data.  There are equivalent helper methods of `feet()` and `km()`.*
@@ -232,5 +399,27 @@ nearby_peeps=some_person
 
 Currently all of the MongoDB supported core spatial functions are represented, including `intersects()` so feel free to browse the many free data sets on GitHub and play around.
 
+Advanced Usage
+-------------
+
+1. Explore the API Documentation by navigating, from the webroot of your Coldbox App, to [index.cfm - if you're not using SES]/cbmongodb/docs
+2. All of the driver native methods are available through the collection object, as well as is direct access to the driver collection object.  For more information, [check out the Mongo Driver Documentation](http://mongodb.github.io/mongo-java-driver/3.0/driver/getting-started/quick-tour/).
 
 
+Issues
+--------------
+
+***NULL* support:** At the present time, in order to maintain compatibility for ACF, the conventions of this module assume a lack of full null support.  As such, testing for null values must be done with `len(field)`, and empty schema document properties are inserted as empty strings. The option for full null support is planned in a future patch.
+
+Issues with the module may be [posted here](https://github.com/jclausen/cbmongodb).
+
+
+Getting Involved
+----------------
+
+Fork -- Commit -- Request a pull, contributions are welcome. For bug fixes and feature additions, commits with unit tests written (cbmongodb/tests/specs/) would be peachy.  Feel free to add issues or feature suggestions as they arise in your development. 
+
+------------------------------------------------------------
+
+<a id="fn1"></a>
+<sup>1</sup> <small>Valid operators currently include "=","!=","<",">",">=","<=","IN" and "Exists"</small>
