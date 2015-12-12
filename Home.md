@@ -4,26 +4,8 @@ MongoDB Module for Coldbox
 CBMongoDB applies an Active Record to manage MongoDB documents and schema using a familiar syntax for CRUD operations, recordset processing and retrieval. It makes direct use of and provides a CFML interface to the Mongo 3.0 Java driver for advanced operations.
 
 - <strong>Compatibility:</strong> ColdFusion 9.0.1+/Lucee 4.2+ w/ Coldbox 4+
-- <strong>Module Version:</strong> 3.1.0.2 <em>(Release Date: 11/09/2015)</em>
+- <strong>Module Version:</strong> 3.1.0.3 <em>(Release Date: 12/12/2015)</em>
 - <strong>Mongo Java Driver Version:</strong> 3.1.0
-- <strong>Release Notes:</strong>
-
-
-1.  Removes Requirement For CFMongoDB Module
-2.  Adds Requirement for CBJavaloader Module
-3.  Implements MongoDB 3.0 Driver
-4.  Implements the ability to use multiple databases
-5.  Implements the ability to configure databases at the entity level
-6.  Implements Native Collection Methods for the 3.0 MongoCollection
-7.  Implements CFML [Aggregation](https://docs.mongodb.org/manual/aggregation/) methods while allowing direct access to native driver methods 
-8.  Implements CFML [Map-Reduce](https://docs.mongodb.org/manual/core/map-reduce/) methods
-9.  Demonstrates 52% reduction in query execution times and database operations from the previous version
-10. Implements handlers for API documentation (/cmbongodb/docs) and Unit Tests (/cbmongodb/tests)
-11. Fixes issue with near() GEOSpatial operations on Polygon objects
-12. Re-factors Test Suite to Require the Framework Context
-13. Adds an asJSON argument to find() and findAll() entity queries
-14. Encapsulates all Collection Result queries to provide the following delivery methods:  .asResult() - MongoIterable,  .asCursor() - MongoIterator, .asArray(), asJSON()
-
 - <strong>Compatibility Note:</strong> This module is no longer compatible with the CFMongoDB module, due to conflicting configuration keys.
 
 
@@ -423,3 +405,4 @@ Fork -- Commit -- Request a pull, contributions are welcome. For bug fixes and f
 
 <a id="fn1"></a>
 <sup>1</sup> <small>Valid operators currently include "=","!=","<",">",">=","<=","IN" and "Exists"</small>
+
