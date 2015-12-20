@@ -125,5 +125,6 @@ var noDoes = this.reset().where('last_name','Doe').delete();
 That's basic CRUD functionality.  Read the API documentation for details on the individual functions and arguments.
 
 
+------------------------------------------------------------
 <a id="fn1"></a>
 <sup>1</sup> <small>Valid operators currently include "=","!=","<",">",">=","<=","IN" and "Exists"</small>
