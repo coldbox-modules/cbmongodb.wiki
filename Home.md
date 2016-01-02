@@ -12,6 +12,7 @@ Changelog:
 ----------
 
 **Patch v3.2.0.1**
+
 1. Fixes issues with module load/unload connection operations
 2. Adds GridFS operational support
 3. Adds GridFS FileEntity model
