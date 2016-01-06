@@ -11,6 +11,12 @@ CBMongoDB applies an Active Record to manage MongoDB documents and schema using 
 Changelog:
 ----------
 
+**Patch v3.2.0.2**
+
+1. Fixes issues with unexpected driver return types
+2. Adds `offset()` helper method (alias for `set_offset()`) to ActiveEntity
+3. Adds `isObjectId()` helper method to MongoUtil for detecting whether an object is a Mongo _id string
+
 **Patch v3.2.0.1**
 
 1. Fixes issues with module load/unload connection operations
