@@ -11,6 +11,10 @@ CBMongoDB applies an Active Record to manage MongoDB documents and schema using 
 Changelog:
 ----------
 
+**Patch v3.2.0.3**
+
+1. Fixes issues with ACF Compatibility
+
 **Patch v3.2.0.2**
 
 1. Fixes issues with unexpected driver return types
